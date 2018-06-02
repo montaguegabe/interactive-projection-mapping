@@ -14,6 +14,7 @@
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
 #include <common/Shader.hpp>
+#include <string>
 
 class Quad {
 
@@ -21,6 +22,7 @@ class Quad {
 public:
     Quad();
     
+    // WARNING: Overwrites existing corners
     void setCornersToRatio(float windowAR, float imageAR);
     
     // Create OpenGL objects
@@ -61,7 +63,12 @@ public:
     // Move corners by an offset vector
     void moveAllCorners(cv::Point2f offset);
     
+    void saveCorners(std::string fname);
+    void loadCorners(std::string fname);
+    
 private:
+    bool isInit;
+    
     cv::Point2f m_topLeft;
     cv::Point2f m_topRight;
     cv::Point2f m_bottomLeft;

@@ -7,14 +7,19 @@
 
 #include "Quad.hpp"
 
+#include <iostream>
+#include <fstream>
+
 Quad::Quad() {
     m_topLeft  = {-1.0f, -1.0f};
     m_topRight = {1.0f, -1.0f};
     m_bottomLeft = {-1.0f, 1.0f};
     m_bottomRight = {1.0f, 1.0f};
+    isInit = false;
 }
 
 void Quad::initGL() {
+    
     // Do not understand what this is
     glGenVertexArrays(1, &m_vertexArrayID);
     glBindVertexArray(m_vertexArrayID);
@@ -34,6 +39,8 @@ void Quad::initGL() {
     glGenBuffers(1, &m_quadVBUV);
     glBindBuffer(GL_ARRAY_BUFFER, m_quadVBUV);
     glBufferData(GL_ARRAY_BUFFER, sizeof(m_quadVBDataUV), m_quadVBDataUV, GL_STATIC_DRAW);
+    
+    isInit = true;
 }
 
 void Quad::updateVB() {
@@ -79,7 +86,9 @@ void Quad::setCornersToRatio(float windowAR, float imageAR) {
     m_bottomLeft = {-1.0f + margin, 1.0f};
     m_bottomRight = {1.0f - margin, 1.0f};
     
-    updateVB();
+    if (isInit) {
+        updateVB();
+    }
 }
 
 void Quad::zoomCorners(float mag) {
@@ -160,4 +169,30 @@ void Quad::freeGL() {
     glDeleteBuffers(1, &m_quadVBUV);
     glDeleteVertexArrays(1, &m_vertexArrayID);
     glDeleteProgram(m_programID);
+}
+
+void Quad::saveCorners(std::string fname) {
+    std::ofstream ofile;
+    ofile.open(fname, std::ios::trunc);
+    ofile << m_topLeft.x << " " << m_topLeft.y << std::endl;
+    ofile << m_topRight.x << " " << m_topRight.y << std::endl;
+    ofile << m_bottomLeft.x << " " << m_bottomLeft.y << std::endl;
+    ofile << m_bottomRight.x << " " << m_bottomRight.y << std::endl;
+    ofile.close();
+}
+
+void Quad::loadCorners(std::string fname) {
+    
+    std::fstream ifile(fname, std::ios_base::in);
+
+    ifile >> m_topLeft.x >> m_topLeft.y
+    << m_topRight.x << m_topRight.y
+    << m_bottomLeft.x << m_bottomLeft.y
+    << m_bottomRight.x << m_bottomRight.y;
+    
+    ifile.close();
+    
+    if (isInit) {
+        updateVB();
+    }
 }

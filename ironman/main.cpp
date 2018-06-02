@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <string>
 
 #include <opencv2/opencv.hpp>
 #include <GL/glew.h>
@@ -28,6 +29,8 @@ cv::Point2d g_anchor; // anchor point of drag
 bool g_dragging = false;
 double g_dragSpeed = 0.05;
 bool g_pause = false;
+
+const std::string QUAD_CORNERS_FNAME = "quad.corners";
 
 // The main drawing quad
 Quad g_quad;
@@ -182,6 +185,9 @@ int main(void)
     cv::Mat depthMat(cv::Size(sensor.WIDTH, sensor.HEIGHT), CV_16UC1);
     g_quad.initGL();
     
+    // Load corners from file
+    g_quad.loadCorners(QUAD_CORNERS_FNAME);
+    
     // MAIN LOOP
     do {
         
@@ -230,6 +236,10 @@ int main(void)
     } while (glfwGetKey(window, GLFW_KEY_ESCAPE) != GLFW_PRESS &&
           glfwWindowShouldClose(window) == 0 && sensor.isValid());
     
+    // Save quad corners
+    g_quad.saveCorners(QUAD_CORNERS_FNAME);
+    
+    // Debug write to file
     cv::Mat depthMatScaled(cv::Size(512, 424), CV_16U); // CV_8UC1
     depthMat.convertTo(depthMatScaled, CV_16U, 0.1, 0.0);
     cv::imwrite("Debug.jpg", depthMatScaled);
