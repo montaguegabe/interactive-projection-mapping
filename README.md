@@ -10,6 +10,8 @@ A projective touch screen computer interface.
 5. **OpenGL** (glfw?)
 6. **cmake** version 3.3 at least
 
+Note that the code currently assumes the sensor/driver outputs depth images with a pixel format of `unsigned short`.
+
 ### Building with Xcode
 First clone the repository, try opening the Xcode project found in `build`. If it doesn't work then you need to regenerate the project:
 1. From the root run `mkdir build`, `cd build`, and `cmake .. -G Xcode` to generate the Xcode project
