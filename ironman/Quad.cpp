@@ -1,0 +1,103 @@
+//
+//  Quad.cpp
+//  playground
+//
+//  Created by Gabe Montague on 6/1/18.
+//
+
+#include "Quad.hpp"
+
+void Quad::initGL() {
+    // Do not understand what this is
+    glGenVertexArrays(1, &m_vertexArrayID);
+    glBindVertexArray(m_vertexArrayID);
+    
+    // Create and compile our GLSL program from the shaders
+    m_programID = LoadShaders("Quad.vertexshader", "Quad.fragmentshader");
+    
+    // Get a handle for the "depthTextureSampler" uniform
+    m_textureSamplerID = glGetUniformLocation(m_programID, "depthTextureSampler");
+    
+    updateVB();
+    
+    glGenBuffers(1, &m_quadVBPos);
+    glBindBuffer(GL_ARRAY_BUFFER, m_quadVBPos);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(m_quadVBDataPos), m_quadVBDataPos, GL_STATIC_DRAW);
+    
+    glGenBuffers(1, &m_quadVBUV);
+    glBindBuffer(GL_ARRAY_BUFFER, m_quadVBUV);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(m_quadVBDataUV), m_quadVBDataUV, GL_STATIC_DRAW);
+}
+
+void Quad::updateVB() {
+    m_center = (m_topLeft + m_topRight + m_bottomLeft + m_bottomRight) / 4.0f;
+    
+    glDeleteBuffers(1, &m_quadVBPos);
+    
+    // Bottom left
+    m_quadVBDataPos[0] = m_bottomLeft.x;
+    m_quadVBDataPos[1] = m_bottomLeft.y;
+    m_quadVBDataPos[2] = 0.0f;
+    
+    // Bottom right
+    m_quadVBDataPos[3] = m_bottomRight.x;
+    m_quadVBDataPos[4] = m_bottomRight.y;
+    m_quadVBDataPos[5] = 0.0f;
+    m_quadVBDataPos[15] = m_quadVBDataPos[3];
+    m_quadVBDataPos[16] = m_quadVBDataPos[4];
+    m_quadVBDataPos[17] = 0.0f;
+    
+    // Top left
+    m_quadVBDataPos[6] = m_topLeft.x;
+    m_quadVBDataPos[7] = m_topLeft.y;
+    m_quadVBDataPos[8] = 0.0f;
+    m_quadVBDataPos[12] = m_quadVBDataPos[6];
+    m_quadVBDataPos[13] = m_quadVBDataPos[7];
+    m_quadVBDataPos[14] = 0.0f;
+    
+    // Top right
+    m_quadVBDataPos[9] = m_topRight.x;
+    m_quadVBDataPos[10] = m_topRight.y;
+    m_quadVBDataPos[11] = 0.0f;
+    
+    glGenBuffers(1, &m_quadVBPos);
+    glBindBuffer(GL_ARRAY_BUFFER, m_quadVBPos);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(m_quadVBDataPos), m_quadVBDataPos, GL_STATIC_DRAW);
+}
+
+void Quad::draw(const GLuint depthTex) {
+    
+    // Use our shader
+    glUseProgram(m_programID);
+    
+    // Bind our depth texture in Texture Unit 0
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, depthTex);
+    // Set our "depthTextureSampler" sampler to use Texture Unit 0
+    glUniform1i(m_textureSamplerID, 0);
+    
+    // 1rst attribute buffer : vertices
+    glEnableVertexAttribArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, m_quadVBPos);
+    glVertexAttribPointer(0,                  // attribute 0
+                          3,                  // size
+                          GL_FLOAT,           // type
+                          GL_FALSE,           // normalized?
+                          0,                  // stride
+                          (void*)0);          // array buffer offset
+    
+    // 2nd attribute buffer : UVs
+    glEnableVertexAttribArray(1);
+    glBindBuffer(GL_ARRAY_BUFFER, m_quadVBUV);
+    glVertexAttribPointer(1,                                // attribute 1
+                          2,                                // size : U+V => 2
+                          GL_FLOAT,                         // type
+                          GL_FALSE,                         // normalized?
+                          0,                                // stride
+                          (void*)0);                        // array buffer offset
+    
+    // Draw the triangle !
+    glDrawArrays(GL_TRIANGLES, 0, 6); // 6 indices starting at 0
+    glDisableVertexAttribArray(0);
+    
+}

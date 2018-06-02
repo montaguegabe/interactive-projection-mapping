@@ -1,0 +1,14 @@
+**/*.dll
+**/*.exe
+bin-*/*
+DerivedData
+ironman/ironman
+distrib/build_*/*
+**.bak
+**.orig
+screenshot.bmp
+debug.jpg
+*.pyc
+Thumbs.db
+**.mtl
+.DS_Store

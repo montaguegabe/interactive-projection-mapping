@@ -1,0 +1,19 @@
+# Main executable
+add_executable(ironman 
+
+    ironman/main.cpp
+    ironman/Sensor.hpp
+    ironman/Sensor.cpp
+    ironman/Quad.hpp
+    ironman/Quad.cpp
+
+    # Shaders
+    ironman/Quad.vertexshader
+    ironman/Quad.fragmentshader
+
+    # Common
+    common/Shader.hpp
+    common/Shader.cpp
+    common/Texture.hpp
+    common/Texture.cpp
+)
