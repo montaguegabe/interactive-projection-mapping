@@ -11,12 +11,14 @@
 using openni::OpenNI;
 using openni::STATUS_OK;
 
+// Mine is "freenect2://0?serial=<your-serial>" which can be used instead of ANY_DEVICE
+
 void Sensor::initialize() {
     printf("Initializing..\n");
     OpenNI::initialize();
     
     // Open and configure m_device
-    if (m_device.open("freenect2://0?serial=<your-serial>") != STATUS_OK) {
+    if (m_device.open(openni::ANY_DEVICE) != STATUS_OK) {
         fprintf(stderr, "Open m_device failed:\n%s\n", OpenNI::getExtendedError());
         // TODO: Put real exception
         throw "SensorError";
@@ -32,8 +34,8 @@ void Sensor::initialize() {
     
     // Make sure my mode[0] is the same VideoMode as your mode[0]
     assert(mode.getFps() == 30);
-    assert(mode.getResolutionX() == 512);
-    assert(mode.getResolutionY() == 424);
+    assert(mode.getResolutionX() == WIDTH);
+    assert(mode.getResolutionY() == HEIGHT);
     assert(mode.getPixelFormat() == ONI_PIXEL_FORMAT_DEPTH_1_MM);
     
     m_depthStream.create(m_device, openni::SENSOR_DEPTH);

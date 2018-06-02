@@ -18,6 +18,10 @@ public:
     void waitForImage(cv::Mat& outMat);
     bool isValid();
     void shutDown();
+    
+    // Change these for your sensor!
+    static const int WIDTH = 512;
+    static const int HEIGHT = 424;
 private:
     openni::Device m_device;
     openni::VideoFrameRef m_depthFrame;

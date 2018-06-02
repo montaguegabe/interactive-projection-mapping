@@ -86,12 +86,23 @@ GLuint matToTexture(cv::Mat &mat, GLenum minFilter, GLenum magFilter, GLenum wra
 
 void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int mods) {
     
+    // Zooming
+    const float zoomAmount = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) || glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) ? 0.01f : 0.002f;
+    
     if (key == GLFW_KEY_EQUAL && action == GLFW_PRESS) {
-        g_quad.zoomCorners(0.01f);
-        
+        g_quad.zoomCorners(zoomAmount);
+    } else if (key == GLFW_KEY_MINUS && action == GLFW_PRESS) {
+        g_quad.zoomCorners(-zoomAmount);
+    
     // Space bar to pause/unpause
     } else if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
         g_pause = !g_pause;
+    
+    // R: Corrects ratio
+    } else if (key == GLFW_KEY_R && action == GLFW_PRESS) {
+        const float windowAR = static_cast<float>(g_windowSize.width) / static_cast<float>(g_windowSize.height);
+        const float imageAR = static_cast<float>(Sensor::WIDTH) / static_cast<float>(Sensor::HEIGHT);
+        g_quad.setCornersToRatio(windowAR, imageAR);
     }
 }
 
@@ -111,11 +122,13 @@ void windowSizeCallback(GLFWwindow* window, int width, int height)
 {
     g_windowSize.width = width;
     g_windowSize.height = height;
+    
+    printf("Window resized to (%i, %i)\n", width, height);
 }
 
 #pragma mark - Main
 
-int main( void )
+int main(void)
 {
     using openni::STATUS_OK;
     using openni::OpenNI;
@@ -166,7 +179,7 @@ int main( void )
     // Background
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
     
-    cv::Mat depthMat(cv::Size(512, 424), CV_16UC1);
+    cv::Mat depthMat(cv::Size(sensor.WIDTH, sensor.HEIGHT), CV_16UC1);
     g_quad.initGL();
     
     // MAIN LOOP
@@ -189,14 +202,16 @@ int main( void )
             delta.x *= g_dragSpeed;
             delta.y *= -g_dragSpeed;
             
-            if (scalX < 0.5 && scalY > 0.5) {
-                g_quad.addTopLeft(delta);
+            if (glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) || glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT)) {
+                g_quad.moveAllCorners(delta);
+            } else if (scalX < 0.5 && scalY > 0.5) {
+                g_quad.moveTopLeft(delta);
             } else if (scalX > 0.5 && scalY > 0.5) {
-                g_quad.addTopRight(delta);
+                g_quad.moveTopRight(delta);
             } else if (scalX < 0.5 && scalY < 0.5) {
-                g_quad.addBottomLeft(delta);
+                g_quad.moveBottomLeft(delta);
             } else {
-                g_quad.addBottomRight(delta);
+                g_quad.moveBottomRight(delta);
             }
         }
         
@@ -212,7 +227,7 @@ int main( void )
      
     
     // Check if the ESC key was pressed or the window was closed
-    } while (glfwGetKey(window, GLFW_KEY_ESCAPE ) != GLFW_PRESS &&
+    } while (glfwGetKey(window, GLFW_KEY_ESCAPE) != GLFW_PRESS &&
           glfwWindowShouldClose(window) == 0 && sensor.isValid());
     
     cv::Mat depthMatScaled(cv::Size(512, 424), CV_16U); // CV_8UC1

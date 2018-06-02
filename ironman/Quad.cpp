@@ -7,6 +7,13 @@
 
 #include "Quad.hpp"
 
+Quad::Quad() {
+    m_topLeft  = {-1.0f, -1.0f};
+    m_topRight = {1.0f, -1.0f};
+    m_bottomLeft = {-1.0f, 1.0f};
+    m_bottomRight = {1.0f, 1.0f};
+}
+
 void Quad::initGL() {
     // Do not understand what this is
     glGenVertexArrays(1, &m_vertexArrayID);
@@ -30,7 +37,6 @@ void Quad::initGL() {
 }
 
 void Quad::updateVB() {
-    m_center = (m_topLeft + m_topRight + m_bottomLeft + m_bottomRight) / 4.0f;
     
     glDeleteBuffers(1, &m_quadVBPos);
     
@@ -63,6 +69,53 @@ void Quad::updateVB() {
     glGenBuffers(1, &m_quadVBPos);
     glBindBuffer(GL_ARRAY_BUFFER, m_quadVBPos);
     glBufferData(GL_ARRAY_BUFFER, sizeof(m_quadVBDataPos), m_quadVBDataPos, GL_STATIC_DRAW);
+}
+
+void Quad::setCornersToRatio(float windowAR, float imageAR) {
+    float targetWidth = 2.0f * imageAR * 1.0f / windowAR;
+    float margin = (2.0f - targetWidth) / 2.0f;
+    m_topLeft  = {-1.0f + margin, -1.0f};
+    m_topRight = {1.0f - margin, -1.0f};
+    m_bottomLeft = {-1.0f + margin, 1.0f};
+    m_bottomRight = {1.0f - margin, 1.0f};
+    
+    updateVB();
+}
+
+void Quad::zoomCorners(float mag) {
+    
+    m_center = (m_topLeft + m_topRight + m_bottomLeft + m_bottomRight) / 4.0f;
+    
+    cv::Point2f tlVec = m_topLeft - m_center;
+    tlVec.y /= -tlVec.x;
+    tlVec.x = -1.0f;
+    m_topLeft = m_topLeft + tlVec * mag;
+    
+    cv::Point2f trVec = m_topRight - m_center;
+    trVec.y /= trVec.x;
+    trVec.x = 1.0f;
+    m_topRight = m_topRight + trVec * mag;
+    
+    cv::Point2f blVec = m_bottomLeft - m_center;
+    blVec.y /= -blVec.x;
+    blVec.x = -1.0f;
+    m_bottomLeft = m_bottomLeft + blVec * mag;
+    
+    cv::Point2f brVec = m_bottomRight - m_center;
+    brVec.y /= brVec.x;
+    brVec.x = 1.0f;
+    m_bottomRight = m_bottomRight + brVec * mag;
+    
+    updateVB();
+}
+
+void Quad::moveAllCorners(cv::Point2f offset) {
+    
+    moveTopLeft(offset);
+    moveTopRight(offset);
+    moveBottomLeft(offset);
+    moveBottomRight(offset);
+    updateVB();
 }
 
 void Quad::draw(const GLuint depthTex) {
@@ -100,4 +153,11 @@ void Quad::draw(const GLuint depthTex) {
     glDrawArrays(GL_TRIANGLES, 0, 6); // 6 indices starting at 0
     glDisableVertexAttribArray(0);
     
+}
+
+void Quad::freeGL() {
+    glDeleteBuffers(1, &m_quadVBPos);
+    glDeleteBuffers(1, &m_quadVBUV);
+    glDeleteVertexArrays(1, &m_vertexArrayID);
+    glDeleteProgram(m_programID);
 }

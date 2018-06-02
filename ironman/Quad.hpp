@@ -19,38 +19,31 @@ class Quad {
 
 
 public:
-    Quad() {
-        m_topLeft  = {-1.0f, -0.9f};
-        m_topRight = {1.0f, -0.9f};
-        m_bottomLeft = {-1.0f, 0.9f};
-        m_bottomRight = {1.0f, 0.9f};
-    }
+    Quad();
     
+    void setCornersToRatio(float windowAR, float imageAR);
+    
+    // Create OpenGL objects
     void initGL();
     
     // Cleanup OpenGL objects
-    void freeGL() {
-        glDeleteBuffers(1, &m_quadVBPos);
-        glDeleteBuffers(1, &m_quadVBUV);
-        glDeleteVertexArrays(1, &m_vertexArrayID);
-        glDeleteProgram(m_programID);
-    }
+    void freeGL();
     
     void draw(const GLuint depthTex);
 
-    void addTopLeft(cv::Point2f tl) {
+    void moveTopLeft(cv::Point2f tl) {
         m_topLeft += tl;
         updateVB();
     }
-    void addTopRight(cv::Point2f tr) {
+    void moveTopRight(cv::Point2f tr) {
         m_topRight += tr;
         updateVB();
     }
-    void addBottomLeft(cv::Point2f bl) {
+    void moveBottomLeft(cv::Point2f bl) {
         m_bottomLeft += bl;
         updateVB();
     }
-    void addBottomRight(cv::Point2f br) {
+    void moveBottomRight(cv::Point2f br) {
         m_bottomRight += br;
         updateVB();
     }
@@ -63,30 +56,10 @@ public:
     }
     
     // Zooms the corners in or out
-    void zoomCorners(float mag) {
-        
-        cv::Point2f tlVec = m_topLeft - m_center;
-        tlVec.y /= tlVec.x;
-        tlVec.x = 1.0f;
-        m_topLeft = m_topLeft + tlVec * mag;
-        
-        cv::Point2f trVec = m_topRight - m_center;
-        trVec.y /= trVec.x;
-        trVec.x = 1.0f;
-        m_topRight = m_topRight + trVec * mag;
-        
-        cv::Point2f blVec = m_bottomLeft - m_center;
-        blVec.y /= blVec.x;
-        blVec.x = 1.0f;
-        m_bottomLeft = m_bottomLeft + blVec * mag;
-        
-        cv::Point2f brVec = m_bottomRight - m_center;
-        brVec.y /= brVec.x;
-        brVec.x = 1.0f;
-        m_bottomRight = m_bottomRight + brVec * mag;
-        
-        updateVB();
-    }
+    void zoomCorners(float mag);
+    
+    // Move corners by an offset vector
+    void moveAllCorners(cv::Point2f offset);
     
 private:
     cv::Point2f m_topLeft;
