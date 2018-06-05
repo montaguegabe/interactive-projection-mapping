@@ -4,16 +4,22 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string>
+#include <array>
+#include <vector>
+#include <iostream>
 
 #include <opencv2/opencv.hpp>
 #include <GL/glew.h>
 #include <GLFW/glfw3.h>
 #include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+#include <glm/ext.hpp>
 #include <OpenNI.h>
 
 #include <common/Shader.hpp>
 #include <common/Texture.hpp>
 
+#include "util.h"
 #include "Quad.hpp"
 #include "Sensor.hpp"
 
@@ -28,69 +34,29 @@ cv::Point2d g_mouse;
 cv::Point2d g_anchor; // anchor point of drag
 bool g_dragging = false;
 double g_dragSpeed = 0.05;
+
+bool g_pointSelection = false;
+int g_whichPointSelection = 0;
+std::array<cv::Point3f, 4> g_calibPoints;
+bool g_calibPointSet[4] = {false, false, false, false};
+
 bool g_pause = false;
+
+// The MVP transformation
+glm::mat4 g_homography;
+glm::mat4 g_homographySave;
 
 const std::string QUAD_CORNERS_FNAME = "quad.corners";
 
 // The main drawing quad
 Quad g_quad;
 
-GLuint matToTexture(cv::Mat &mat, GLenum minFilter, GLenum magFilter, GLenum wrapFilter)
-{
-    // Generate a number for our textureID's unique handle
-    GLuint textureID;
-    glGenTextures(1, &textureID);
-    
-    // Bind to our texture handle
-    glBindTexture(GL_TEXTURE_2D, textureID);
-    
-    // Catch silly-mistake texture interpolation method for magnification
-    if (magFilter == GL_LINEAR_MIPMAP_LINEAR  ||
-        magFilter == GL_LINEAR_MIPMAP_NEAREST ||
-        magFilter == GL_NEAREST_MIPMAP_LINEAR ||
-        magFilter == GL_NEAREST_MIPMAP_NEAREST) {
-        
-        fprintf(stderr, "You can't use MIPMAPs for magnification - setting filter to GL_LINEAR\n");
-        magFilter = GL_LINEAR;
-    }
-    
-    // Set texture interpolation methods for minification and magnification
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, minFilter);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, magFilter);
-    
-    // Set texture clamping method
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrapFilter);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrapFilter);
-    
-    const GLenum inputColourFormat = GL_RED;
-    glTexImage2D(GL_TEXTURE_2D,     // Type of texture
-                 0,                 // Pyramid level (for mip-mapping) - 0 is the top level
-                 GL_R16, //GL_RGB,            // Internal colour format to convert to
-                 mat.cols,          // Image width  i.e. 640 for Kinect in standard mode
-                 mat.rows,          // Image height i.e. 480 for Kinect in standard mode
-                 0,                 // Border width in pixels (can either be 1 or 0)
-                 inputColourFormat, // Input image format (i.e. GL_RGB, GL_RGBA, GL_BGR etc.)
-                 GL_UNSIGNED_SHORT,  // Image data type
-                 mat.ptr());        // The actual image data itself
-    
-    // If we're using mipmaps then generate them. Note: This requires OpenGL 3.0 or higher
-    if (minFilter == GL_LINEAR_MIPMAP_LINEAR  ||
-        minFilter == GL_LINEAR_MIPMAP_NEAREST ||
-        minFilter == GL_NEAREST_MIPMAP_LINEAR ||
-        minFilter == GL_NEAREST_MIPMAP_NEAREST) {
-        
-        glGenerateMipmap(GL_TEXTURE_2D);
-    }
-    
-    return textureID;
-}
-
 #pragma mark - Callbacks
 
 void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int mods) {
     
     // Zooming
-    const float zoomAmount = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) || glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) ? 0.01f : 0.002f;
+    const float zoomAmount = glfwGetKey(window, GLFW_KEY_LEFT_SHIFT) || glfwGetKey(window, GLFW_KEY_RIGHT_SHIFT) ? 0.005f : 0.08f;
     
     if (key == GLFW_KEY_EQUAL && action == GLFW_PRESS) {
         g_quad.zoomCorners(zoomAmount);
@@ -100,6 +66,20 @@ void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int
     // Space bar to pause/unpause
     } else if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
         g_pause = !g_pause;
+        
+    // S: save quad
+    } else if (key == GLFW_KEY_S && action == GLFW_PRESS) {
+        printf("Saved corners to file.");
+        g_quad.saveCorners(QUAD_CORNERS_FNAME);
+        
+    // 1-4: Set calib points
+    } else if (action == GLFW_PRESS && (key == GLFW_KEY_1 || key == GLFW_KEY_2 || key == GLFW_KEY_3 || key == GLFW_KEY_4)) {
+        g_whichPointSelection = key - GLFW_KEY_1;
+        printf("Setting point %i..\n", g_whichPointSelection + 1);
+        g_pointSelection = true;
+        g_quad.setCornerMode(false);
+        g_homographySave = g_homography;
+        g_homography = glm::mat4();
     
     // R: Corrects ratio
     } else if (key == GLFW_KEY_R && action == GLFW_PRESS) {
@@ -114,7 +94,52 @@ void mouseButtonCallback(GLFWwindow* window, int button, int action, int mods) {
     if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_RELEASE) {
         g_dragging = false;
         
-    } else if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS) {
+        if (g_pointSelection) {
+            
+            const double scalX = (g_mouse.x / g_windowSize.width);
+            const double scalY = (g_mouse.y / g_windowSize.height);
+            const float normX = scalX * 2.0 - 1.0;
+            const float normY = scalY * 2.0 - 1.0;
+            
+            g_calibPoints[g_whichPointSelection].x = normX;
+            g_calibPoints[g_whichPointSelection].y = normY;
+            g_calibPoints[g_whichPointSelection].z = 0.0f;
+            g_calibPointSet[g_whichPointSelection] = true;
+            printf("Set point %i at (%f, %f)\n", g_whichPointSelection, normX, normY);
+            
+            // Disable point selection mode
+            g_pointSelection = false;
+            g_quad.setCornerMode(true);
+            g_homography = g_homographySave;
+            
+            // Calculate homography if we have enough points
+            if (g_calibPointSet[0] && g_calibPointSet[1] && g_calibPointSet[2] && g_calibPointSet[3]) {
+                
+                const std::array<cv::Point3f, 4> basePoints = {
+                    cv::Point3f(-1.0f, -1.0f, 0.0f),
+                    cv::Point3f( 1.0f, -1.0f, 0.0f),
+                    cv::Point3f(-1.0f,  1.0f, 0.0f),
+                    cv::Point3f( 1.0f,  1.0f, 0.0f)
+                };
+                
+                // Compute CV 2D homography projection
+                const cv::Mat cvHomography2dD = cv::findHomography(g_calibPoints, basePoints);
+                
+                cv::Mat cvHomography2dF(cv::Size(4, 4), CV_32FC1);
+                cvHomography2dD.convertTo(cvHomography2dF, CV_32FC1, 1.0, 0.0);
+                
+                // 2D to 3D
+                cv::Mat cvHomography3dF(cv::Size(4, 4), CV_32FC1);
+                mat3dTo4d(cvHomography2dF, cvHomography3dF);
+                std::cout << cvHomography3dF << std::endl;
+                
+                // Convert to GLM matrix
+                fromCV2GLM(cvHomography3dF, &g_homography);
+                std::cout << glm::to_string(g_homography) << std::endl;
+            }
+        }
+        
+    } else if (button == GLFW_MOUSE_BUTTON_LEFT && action == GLFW_PRESS && g_pointSelection == false) {
         g_anchor.x = g_mouse.x;
         g_anchor.y = g_mouse.y;
         g_dragging = true;
@@ -182,8 +207,19 @@ int main(void)
     // Background
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
     
+    // Enable depth test
+    glEnable(GL_DEPTH_TEST);
+    glDepthFunc(GL_LESS);
+    
     cv::Mat depthMat(cv::Size(sensor.WIDTH, sensor.HEIGHT), CV_16UC1);
     g_quad.initGL();
+    
+    // Set default perspective
+    g_homography = glm::mat4(); // identity
+    //glm::mat4 projection = glm::perspective(glm::radians(45.0f), 4.0f / 3.0f, 0.1f, 100.0f);
+    //glm::mat4 view = glm::lookAt(glm::vec3(4,3,-3), glm::vec3(0,0,0), glm::vec3(0,1,0));
+    //glm::mat4 model = glm::mat4(1.0f);
+    //g_homography = projection * view * model;
     
     // Load corners from file
     g_quad.loadCorners(QUAD_CORNERS_FNAME);
@@ -199,7 +235,7 @@ int main(void)
         
         // Dragging behaviour
         glfwGetCursorPos(window, &(g_mouse.x), &(g_mouse.y));
-        if (g_dragging) {
+        if (g_dragging && !g_pointSelection) {
             
             // Get normalized click coordinates
             const double scalX = (g_mouse.x / g_windowSize.width);
@@ -222,8 +258,11 @@ int main(void)
         }
         
         // Draw
-        glClear(GL_COLOR_BUFFER_BIT);
-        g_quad.draw(depthTex);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        g_quad.draw(depthTex, g_homography);
+        
+        // Draw calib points
+        
         
         // Swap buffers
         glfwSwapBuffers(window);
@@ -236,13 +275,10 @@ int main(void)
     } while (glfwGetKey(window, GLFW_KEY_ESCAPE) != GLFW_PRESS &&
           glfwWindowShouldClose(window) == 0 && sensor.isValid());
     
-    // Save quad corners
-    g_quad.saveCorners(QUAD_CORNERS_FNAME);
-    
     // Debug write to file
     cv::Mat depthMatScaled(cv::Size(512, 424), CV_16U); // CV_8UC1
     depthMat.convertTo(depthMatScaled, CV_16U, 0.1, 0.0);
-    cv::imwrite("Debug.jpg", depthMatScaled);
+    cv::imwrite("debug.jpg", depthMatScaled);
     
     g_quad.freeGL();
     

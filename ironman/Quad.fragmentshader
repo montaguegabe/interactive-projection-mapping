@@ -43,5 +43,5 @@ vec3 colormap(float x) {
 void main()
 {
     float scalar = texture(depthTextureSampler, UV).r;
-    color = scalar < 0.01f ? vec3(0.0f, 0.0f, 0.0f) : colormap(fract(scalar * 250.0f));
+    color = scalar < 0.01f ? vec3(0.0f, 0.0f, 0.0f) : colormap(fract(scalar * 100.0f));
 }

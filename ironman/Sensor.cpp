@@ -7,6 +7,7 @@
 
 #include "Sensor.hpp"
 #include <opencv2/opencv.hpp>
+#include <exception>
 
 using openni::OpenNI;
 using openni::STATUS_OK;
@@ -20,8 +21,7 @@ void Sensor::initialize() {
     // Open and configure m_device
     if (m_device.open(openni::ANY_DEVICE) != STATUS_OK) {
         fprintf(stderr, "Open m_device failed:\n%s\n", OpenNI::getExtendedError());
-        // TODO: Put real exception
-        throw "SensorError";
+        throw std::runtime_error("Sensor Error");
     }
     printf("Kinect opened\n");
     m_device.setImageRegistrationMode(openni::IMAGE_REGISTRATION_OFF);
@@ -63,5 +63,5 @@ void Sensor::shutDown() {
     m_depthStream.stop();
     m_depthStream.destroy();
     m_device.close();
-    //OpenNI::shutdown(); // Commented out because segfault
+    OpenNI::shutdown(); // Commented out because segfault
 }

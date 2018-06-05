@@ -7,6 +7,9 @@ add_executable(ironman
     ironman/Quad.hpp
     ironman/Quad.cpp
 
+    # Headers
+    ironman/util.h
+
     # Shaders
     ironman/Quad.vertexshader
     ironman/Quad.fragmentshader

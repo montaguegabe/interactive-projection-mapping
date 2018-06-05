@@ -26,9 +26,8 @@ void Quad::initGL() {
     
     // Create and compile our GLSL program from the shaders
     m_programID = LoadShaders("Quad.vertexshader", "Quad.fragmentshader");
-    
-    // Get a handle for the "depthTextureSampler" uniform
-    m_textureSamplerID = glGetUniformLocation(m_programID, "depthTextureSampler");
+    m_mvpUniform = glGetUniformLocation(m_programID, "MVP");
+    m_textureSamplerUniform = glGetUniformLocation(m_programID, "depthTextureSampler");
     
     updateVB();
     
@@ -47,31 +46,40 @@ void Quad::updateVB() {
     
     glDeleteBuffers(1, &m_quadVBPos);
     
-    // Bottom left
-    m_quadVBDataPos[0] = m_bottomLeft.x;
-    m_quadVBDataPos[1] = m_bottomLeft.y;
-    m_quadVBDataPos[2] = 0.0f;
-    
-    // Bottom right
-    m_quadVBDataPos[3] = m_bottomRight.x;
-    m_quadVBDataPos[4] = m_bottomRight.y;
-    m_quadVBDataPos[5] = 0.0f;
-    m_quadVBDataPos[15] = m_quadVBDataPos[3];
-    m_quadVBDataPos[16] = m_quadVBDataPos[4];
-    m_quadVBDataPos[17] = 0.0f;
-    
-    // Top left
-    m_quadVBDataPos[6] = m_topLeft.x;
-    m_quadVBDataPos[7] = m_topLeft.y;
-    m_quadVBDataPos[8] = 0.0f;
-    m_quadVBDataPos[12] = m_quadVBDataPos[6];
-    m_quadVBDataPos[13] = m_quadVBDataPos[7];
-    m_quadVBDataPos[14] = 0.0f;
-    
-    // Top right
-    m_quadVBDataPos[9] = m_topRight.x;
-    m_quadVBDataPos[10] = m_topRight.y;
-    m_quadVBDataPos[11] = 0.0f;
+    if (m_customCorners) {
+        
+        // Bottom left
+        m_quadVBDataPos[0] = m_bottomLeft.x;
+        m_quadVBDataPos[1] = m_bottomLeft.y;
+        m_quadVBDataPos[2] = 0.0f;
+        
+        // Bottom right
+        m_quadVBDataPos[3] = m_bottomRight.x;
+        m_quadVBDataPos[4] = m_bottomRight.y;
+        m_quadVBDataPos[5] = 0.0f;
+        m_quadVBDataPos[15] = m_quadVBDataPos[3];
+        m_quadVBDataPos[16] = m_quadVBDataPos[4];
+        m_quadVBDataPos[17] = 0.0f;
+        
+        // Top left
+        m_quadVBDataPos[6] = m_topLeft.x;
+        m_quadVBDataPos[7] = m_topLeft.y;
+        m_quadVBDataPos[8] = 0.0f;
+        m_quadVBDataPos[12] = m_quadVBDataPos[6];
+        m_quadVBDataPos[13] = m_quadVBDataPos[7];
+        m_quadVBDataPos[14] = 0.0f;
+        
+        // Top right
+        m_quadVBDataPos[9] = m_topRight.x;
+        m_quadVBDataPos[10] = m_topRight.y;
+        m_quadVBDataPos[11] = 0.0f;
+        
+    // Copy corners from the pre-defined array
+    } else {
+        for (int i = 0; i < 18; i++) {
+            m_quadVBDataPos[i] = m_quadVBDataPosWindow[i];
+        }
+    }
     
     glGenBuffers(1, &m_quadVBPos);
     glBindBuffer(GL_ARRAY_BUFFER, m_quadVBPos);
@@ -93,24 +101,24 @@ void Quad::setCornersToRatio(float windowAR, float imageAR) {
 
 void Quad::zoomCorners(float mag) {
     
-    m_center = (m_topLeft + m_topRight + m_bottomLeft + m_bottomRight) / 4.0f;
+    cv::Point2f center = (m_topLeft + m_topRight + m_bottomLeft + m_bottomRight) / 4.0f;
     
-    cv::Point2f tlVec = m_topLeft - m_center;
+    cv::Point2f tlVec = m_topLeft - center;
     tlVec.y /= -tlVec.x;
     tlVec.x = -1.0f;
     m_topLeft = m_topLeft + tlVec * mag;
     
-    cv::Point2f trVec = m_topRight - m_center;
+    cv::Point2f trVec = m_topRight - center;
     trVec.y /= trVec.x;
     trVec.x = 1.0f;
     m_topRight = m_topRight + trVec * mag;
     
-    cv::Point2f blVec = m_bottomLeft - m_center;
+    cv::Point2f blVec = m_bottomLeft - center;
     blVec.y /= -blVec.x;
     blVec.x = -1.0f;
     m_bottomLeft = m_bottomLeft + blVec * mag;
     
-    cv::Point2f brVec = m_bottomRight - m_center;
+    cv::Point2f brVec = m_bottomRight - center;
     brVec.y /= brVec.x;
     brVec.x = 1.0f;
     m_bottomRight = m_bottomRight + brVec * mag;
@@ -127,16 +135,26 @@ void Quad::moveAllCorners(cv::Point2f offset) {
     updateVB();
 }
 
-void Quad::draw(const GLuint depthTex) {
+void Quad::setCornerMode(bool useCustomCorners) {
+    m_customCorners = useCustomCorners;
+    updateVB();
+}
+
+bool Quad::getCornerMode() {
+    return m_customCorners;
+}
+
+void Quad::draw(const GLuint depthTex, const glm::mat4 mvp) {
     
     // Use our shader
     glUseProgram(m_programID);
+    glUniformMatrix4fv(m_mvpUniform, 1, GL_FALSE, &mvp[0][0]);
     
     // Bind our depth texture in Texture Unit 0
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, depthTex);
     // Set our "depthTextureSampler" sampler to use Texture Unit 0
-    glUniform1i(m_textureSamplerID, 0);
+    glUniform1i(m_textureSamplerUniform, 0);
     
     // 1rst attribute buffer : vertices
     glEnableVertexAttribArray(0);
@@ -158,9 +176,10 @@ void Quad::draw(const GLuint depthTex) {
                           0,                                // stride
                           (void*)0);                        // array buffer offset
     
-    // Draw the triangle !
+    // Draw the triangle
     glDrawArrays(GL_TRIANGLES, 0, 6); // 6 indices starting at 0
     glDisableVertexAttribArray(0);
+    glDisableVertexAttribArray(1);
     
 }
 
@@ -186,9 +205,9 @@ void Quad::loadCorners(std::string fname) {
     std::fstream ifile(fname, std::ios_base::in);
 
     ifile >> m_topLeft.x >> m_topLeft.y
-    << m_topRight.x << m_topRight.y
-    << m_bottomLeft.x << m_bottomLeft.y
-    << m_bottomRight.x << m_bottomRight.y;
+    >> m_topRight.x >> m_topRight.y
+    >> m_bottomLeft.x >> m_bottomLeft.y
+    >> m_bottomRight.x >> m_bottomRight.y;
     
     ifile.close();
     

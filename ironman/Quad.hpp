@@ -31,7 +31,7 @@ public:
     // Cleanup OpenGL objects
     void freeGL();
     
-    void draw(const GLuint depthTex);
+    void draw(const GLuint depthTex, const glm::mat4 mvp);
 
     void moveTopLeft(cv::Point2f tl) {
         m_topLeft += tl;
@@ -63,6 +63,9 @@ public:
     // Move corners by an offset vector
     void moveAllCorners(cv::Point2f offset);
     
+    void setCornerMode(bool useCustomCorners);
+    bool getCornerMode();
+    
     void saveCorners(std::string fname);
     void loadCorners(std::string fname);
     
@@ -73,25 +76,34 @@ private:
     cv::Point2f m_topRight;
     cv::Point2f m_bottomLeft;
     cv::Point2f m_bottomRight;
-
-    // Calculated
-    cv::Point2f m_center;
+    bool m_customCorners = true;
     
     GLuint m_vertexArrayID;
     GLuint m_quadVBPos;
     GLuint m_quadVBUV;
     
     GLuint m_programID;
-    GLuint m_textureSamplerID;
+    GLuint m_mvpUniform;
+    GLuint m_textureSamplerUniform;
     
     GLfloat m_quadVBDataPos[18] = {
-        0.0f, 0.0f, 0.0f,
-        0.0f, 0.0f, 0.0f,
-        0.0f, 0.0f, 0.0f,
-        0.0f, 0.0f, 0.0f,
-        0.0f, 0.0f, 0.0f,
-        0.0f, 0.0f, 0.0f,
+        -1.0f, 1.0f, 0.0f,
+        1.0f, 1.0f, 0.0f,
+        -1.0f, -1.0f, 0.0f,
+        1.0f, -1.0f, 0.0f,
+        -1.0f, -1.0f, 0.0f,
+        1.0f, 1.0f, 0.0f,
     };
+    
+    const GLfloat m_quadVBDataPosWindow[18] = {
+        -1.0f, 1.0f, 0.0f,
+        1.0f, 1.0f, 0.0f,
+        -1.0f, -1.0f, 0.0f,
+        1.0f, -1.0f, 0.0f,
+        -1.0f, -1.0f, 0.0f,
+        1.0f, 1.0f, 0.0f,
+    };
+    
     const GLfloat m_quadVBDataUV[12] = {
         1.0f, 0.0f,
         0.0f, 0.0f,
