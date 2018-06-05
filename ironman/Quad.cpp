@@ -51,28 +51,28 @@ void Quad::updateVB() {
         // Bottom left
         m_quadVBDataPos[0] = m_bottomLeft.x;
         m_quadVBDataPos[1] = m_bottomLeft.y;
-        m_quadVBDataPos[2] = 0.0f;
+        m_quadVBDataPos[2] = m_zCoord;
         
         // Bottom right
         m_quadVBDataPos[3] = m_bottomRight.x;
         m_quadVBDataPos[4] = m_bottomRight.y;
-        m_quadVBDataPos[5] = 0.0f;
+        m_quadVBDataPos[5] = m_zCoord;
         m_quadVBDataPos[15] = m_quadVBDataPos[3];
         m_quadVBDataPos[16] = m_quadVBDataPos[4];
-        m_quadVBDataPos[17] = 0.0f;
+        m_quadVBDataPos[17] = m_zCoord;
         
         // Top left
         m_quadVBDataPos[6] = m_topLeft.x;
         m_quadVBDataPos[7] = m_topLeft.y;
-        m_quadVBDataPos[8] = 0.0f;
+        m_quadVBDataPos[8] = m_zCoord;
         m_quadVBDataPos[12] = m_quadVBDataPos[6];
         m_quadVBDataPos[13] = m_quadVBDataPos[7];
-        m_quadVBDataPos[14] = 0.0f;
+        m_quadVBDataPos[14] = m_zCoord;
         
         // Top right
         m_quadVBDataPos[9] = m_topRight.x;
         m_quadVBDataPos[10] = m_topRight.y;
-        m_quadVBDataPos[11] = 0.0f;
+        m_quadVBDataPos[11] = m_zCoord;
         
     // Copy corners from the pre-defined array
     } else {

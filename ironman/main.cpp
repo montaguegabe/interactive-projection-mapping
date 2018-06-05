@@ -37,7 +37,7 @@ double g_dragSpeed = 0.05;
 
 bool g_pointSelection = false;
 int g_whichPointSelection = 0;
-std::array<cv::Point3f, 4> g_calibPoints;
+std::vector<cv::Point2f> g_calibPoints = {cv::Point2f(), cv::Point2f(), cv::Point2f(), cv::Point2f()};
 bool g_calibPointSet[4] = {false, false, false, false};
 
 bool g_pause = false;
@@ -50,6 +50,29 @@ const std::string QUAD_CORNERS_FNAME = "quad.corners";
 
 // The main drawing quad
 Quad g_quad;
+
+// Sets the projection matrix based on calibration points
+void updateHomography() {
+    const std::vector<cv::Point2f> basePoints = {
+        cv::Point2f(-1.0f, 1.0f),
+        cv::Point2f( 1.0f, 1.0f),
+        cv::Point2f(-1.0f, -1.0f),
+        cv::Point2f( 1.0f, -1.0f)
+    };
+    
+    // Compute CV 2D homography projection
+    const cv::Mat cvHomography2dD = cv::getPerspectiveTransform(g_calibPoints, basePoints);
+    
+    cv::Mat cvHomography2dF(cv::Size(3, 3), CV_32FC1);
+    cvHomography2dD.convertTo(cvHomography2dF, CV_32FC1, 1.0, 0.0);
+    
+    // 2D to 3D
+    cv::Mat cvHomography3dF(cv::Size(4, 4), CV_32FC1);
+    proj3dTo4d(cvHomography2dF, cvHomography3dF);
+    
+    // Convert to GLM matrix
+    fromCV2GLM(cvHomography3dF, &g_homography);
+}
 
 #pragma mark - Callbacks
 
@@ -99,11 +122,10 @@ void mouseButtonCallback(GLFWwindow* window, int button, int action, int mods) {
             const double scalX = (g_mouse.x / g_windowSize.width);
             const double scalY = (g_mouse.y / g_windowSize.height);
             const float normX = scalX * 2.0 - 1.0;
-            const float normY = scalY * 2.0 - 1.0;
+            const float normY = -scalY * 2.0 + 1.0;
             
             g_calibPoints[g_whichPointSelection].x = normX;
             g_calibPoints[g_whichPointSelection].y = normY;
-            g_calibPoints[g_whichPointSelection].z = 0.0f;
             g_calibPointSet[g_whichPointSelection] = true;
             printf("Set point %i at (%f, %f)\n", g_whichPointSelection, normX, normY);
             
@@ -115,27 +137,7 @@ void mouseButtonCallback(GLFWwindow* window, int button, int action, int mods) {
             // Calculate homography if we have enough points
             if (g_calibPointSet[0] && g_calibPointSet[1] && g_calibPointSet[2] && g_calibPointSet[3]) {
                 
-                const std::array<cv::Point3f, 4> basePoints = {
-                    cv::Point3f(-1.0f, -1.0f, 0.0f),
-                    cv::Point3f( 1.0f, -1.0f, 0.0f),
-                    cv::Point3f(-1.0f,  1.0f, 0.0f),
-                    cv::Point3f( 1.0f,  1.0f, 0.0f)
-                };
-                
-                // Compute CV 2D homography projection
-                const cv::Mat cvHomography2dD = cv::findHomography(g_calibPoints, basePoints);
-                
-                cv::Mat cvHomography2dF(cv::Size(4, 4), CV_32FC1);
-                cvHomography2dD.convertTo(cvHomography2dF, CV_32FC1, 1.0, 0.0);
-                
-                // 2D to 3D
-                cv::Mat cvHomography3dF(cv::Size(4, 4), CV_32FC1);
-                mat3dTo4d(cvHomography2dF, cvHomography3dF);
-                std::cout << cvHomography3dF << std::endl;
-                
-                // Convert to GLM matrix
-                fromCV2GLM(cvHomography3dF, &g_homography);
-                std::cout << glm::to_string(g_homography) << std::endl;
+                updateHomography();
             }
         }
         
@@ -207,19 +209,11 @@ int main(void)
     // Background
     glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
     
-    // Enable depth test
-    glEnable(GL_DEPTH_TEST);
-    glDepthFunc(GL_LESS);
-    
     cv::Mat depthMat(cv::Size(sensor.WIDTH, sensor.HEIGHT), CV_16UC1);
     g_quad.initGL();
     
     // Set default perspective
-    g_homography = glm::mat4(); // identity
-    //glm::mat4 projection = glm::perspective(glm::radians(45.0f), 4.0f / 3.0f, 0.1f, 100.0f);
-    //glm::mat4 view = glm::lookAt(glm::vec3(4,3,-3), glm::vec3(0,0,0), glm::vec3(0,1,0));
-    //glm::mat4 model = glm::mat4(1.0f);
-    //g_homography = projection * view * model;
+    g_homography = glm::mat4();
     
     // Load corners from file
     g_quad.loadCorners(QUAD_CORNERS_FNAME);
@@ -260,9 +254,6 @@ int main(void)
         // Draw
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         g_quad.draw(depthTex, g_homography);
-        
-        // Draw calib points
-        
         
         // Swap buffers
         glfwSwapBuffers(window);

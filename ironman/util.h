@@ -37,7 +37,8 @@ bool fromGLM2CV(const glm::mat4& glmmat, cv::Mat* cvmat) {
     return true;
 }
 
-void mat3dTo4d(const cv::Mat& src, cv::Mat& dst) {
+// Translates a 2D projection into a 3D projection, leaving Z as is.
+void proj3dTo4d(const cv::Mat& src, cv::Mat& dst) {
     assert(src.type() == CV_32F);
     assert(dst.type() == CV_32F);
     

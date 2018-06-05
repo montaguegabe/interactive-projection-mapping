@@ -76,6 +76,7 @@ private:
     cv::Point2f m_topRight;
     cv::Point2f m_bottomLeft;
     cv::Point2f m_bottomRight;
+    const float m_zCoord = 0.0f;
     bool m_customCorners = true;
     
     GLuint m_vertexArrayID;
@@ -87,21 +88,21 @@ private:
     GLuint m_textureSamplerUniform;
     
     GLfloat m_quadVBDataPos[18] = {
-        -1.0f, 1.0f, 0.0f,
-        1.0f, 1.0f, 0.0f,
-        -1.0f, -1.0f, 0.0f,
-        1.0f, -1.0f, 0.0f,
-        -1.0f, -1.0f, 0.0f,
-        1.0f, 1.0f, 0.0f,
+        -1.0f, 1.0f, m_zCoord,
+        1.0f, 1.0f, m_zCoord,
+        -1.0f, -1.0f, m_zCoord,
+        1.0f, -1.0f, m_zCoord,
+        -1.0f, -1.0f, m_zCoord,
+        1.0f, 1.0f, m_zCoord,
     };
     
     const GLfloat m_quadVBDataPosWindow[18] = {
-        -1.0f, 1.0f, 0.0f,
-        1.0f, 1.0f, 0.0f,
-        -1.0f, -1.0f, 0.0f,
-        1.0f, -1.0f, 0.0f,
-        -1.0f, -1.0f, 0.0f,
-        1.0f, 1.0f, 0.0f,
+        -1.0f, 1.0f, m_zCoord,
+        1.0f, 1.0f, m_zCoord,
+        -1.0f, -1.0f, m_zCoord,
+        1.0f, -1.0f, m_zCoord,
+        -1.0f, -1.0f, m_zCoord,
+        1.0f, 1.0f, m_zCoord,
     };
     
     const GLfloat m_quadVBDataUV[12] = {
