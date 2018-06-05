@@ -3,6 +3,8 @@
 bin-*/*
 DerivedData
 ironman/ironman
+build/external/Ironman.build/
+build/Ironman.build/
 distrib/build_*/*
 **.bak
 **.orig
