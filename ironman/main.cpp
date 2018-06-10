@@ -30,26 +30,32 @@ using namespace glm;
 
 GLFWwindow* window;
 cv::Size2i g_windowSize(800, 600);
+bool g_pause = false;
 cv::Point2d g_mouse;
 cv::Point2d g_anchor; // anchor point of drag
 bool g_dragging = false;
 double g_dragSpeed = 0.05;
 
+// Point selection globals
 bool g_pointSelection = false;
 int g_whichPointSelection = 0;
 std::vector<cv::Point2f> g_calibPoints = {cv::Point2f(), cv::Point2f(), cv::Point2f(), cv::Point2f()};
 bool g_calibPointSet[4] = {false, false, false, false};
-
-bool g_pause = false;
 
 // The MVP transformation
 glm::mat4 g_homography;
 glm::mat4 g_homographySave;
 
 const std::string QUAD_CORNERS_FNAME = "quad.corners";
+const std::string HOMOGRAPHY_FNAME = "homography.matrix";
 
 // The main drawing quad
 Quad g_quad;
+cv::Mat g_depthMat;
+cv::Mat g_depthMatBG;
+bool g_saveNextAsBG = true;
+
+#pragma mark - Homography
 
 // Sets the projection matrix based on calibration points
 void updateHomography() {
@@ -74,6 +80,32 @@ void updateHomography() {
     fromCV2GLM(cvHomography3dF, &g_homography);
 }
 
+void saveHomography(std::string fname) {
+    
+    const float *src = (const float*)glm::value_ptr(g_homography);
+    std::ofstream ofile;
+    ofile.open(fname, std::ios::trunc);
+    ofile << src[0] << " " << src[1] << " " << src[2] << " " << src[3] << std::endl;
+    ofile << src[4] << " " << src[5] << " " << src[6] << " " << src[7] << std::endl;
+    ofile << src[8] << " " << src[9] << " " << src[10] << " " << src[11] << std::endl;
+    ofile << src[12] << " " << src[13] << " " << src[14] << " " << src[15] << std::endl;
+    ofile.close();
+}
+
+void loadHomography(std::string fname) {
+    
+    std::fstream ifile(fname, std::ios_base::in);
+    
+    float *dst = (float*)glm::value_ptr(g_homography);
+    
+    ifile >> dst[0] >> dst[1] >> dst[2] >> dst[3]
+    >> dst[4] >> dst[5] >> dst[6] >> dst[7]
+    >> dst[8] >> dst[9] >> dst[10] >> dst[11]
+    >> dst[12] >> dst[13] >> dst[14] >> dst[15];
+    
+    ifile.close();
+}
+
 #pragma mark - Callbacks
 
 void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int mods) {
@@ -90,6 +122,10 @@ void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int
     } else if (key == GLFW_KEY_SPACE && action == GLFW_PRESS) {
         g_pause = !g_pause;
         
+    // B: background save
+    } else if (key == GLFW_KEY_B && action == GLFW_PRESS) {
+        g_saveNextAsBG = true;
+        
     // S: save quad
     } else if (key == GLFW_KEY_S && action == GLFW_PRESS) {
         printf("Saved corners to file.");
@@ -103,12 +139,6 @@ void keyboardCallback(GLFWwindow* window, int key, int scancode, int action, int
         g_quad.setCornerMode(false);
         g_homographySave = g_homography;
         g_homography = glm::mat4();
-    
-    // R: Corrects ratio
-    } else if (key == GLFW_KEY_R && action == GLFW_PRESS) {
-        const float windowAR = static_cast<float>(g_windowSize.width) / static_cast<float>(g_windowSize.height);
-        const float imageAR = static_cast<float>(Sensor::WIDTH) / static_cast<float>(Sensor::HEIGHT);
-        g_quad.setCornersToRatio(windowAR, imageAR);
     }
 }
 
@@ -207,15 +237,18 @@ int main(void)
     glfwSetKeyCallback(window, keyboardCallback);
     
     // Background
-    glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+    //glClearColor(0.0f, 0.0f, 0.0f, 0.0f);
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
     
-    cv::Mat depthMat(cv::Size(sensor.WIDTH, sensor.HEIGHT), CV_16UC1);
+    // Images
+    g_depthMat = cv::Mat(cv::Size(sensor.WIDTH, sensor.HEIGHT), CV_16UC1);
+    g_depthMatBG = cv::Mat(cv::Size(sensor.WIDTH, sensor.HEIGHT), CV_16UC1);
+    
+    // Quad, homography
     g_quad.initGL();
-    
-    // Set default perspective
     g_homography = glm::mat4();
-    
-    // Load corners from file
+    loadHomography(HOMOGRAPHY_FNAME);
     g_quad.loadCorners(QUAD_CORNERS_FNAME);
     
     // MAIN LOOP
@@ -223,9 +256,17 @@ int main(void)
         
         // Update image
         if (!g_pause) {
-            sensor.waitForImage(depthMat);
+            sensor.waitForImage(g_depthMat);
         }
-        GLuint depthTex = matToTexture(depthMat, GL_NEAREST, GL_NEAREST, GL_CLAMP);
+        
+        // TODO: Check if matToTexture is a 1 time thing
+        GLuint depthTex = matToTexture(g_depthMat, GL_LINEAR, GL_LINEAR, GL_CLAMP);
+        if (g_saveNextAsBG) {
+            g_depthMatBG = g_depthMat.clone();
+            g_saveNextAsBG = false;
+            printf("Set background image\n");
+        }
+        GLuint depthTexBG = matToTexture(g_depthMatBG, GL_LINEAR, GL_LINEAR, GL_CLAMP); // GL_NEAREST
         
         // Dragging behaviour
         glfwGetCursorPos(window, &(g_mouse.x), &(g_mouse.y));
@@ -252,23 +293,27 @@ int main(void)
         }
         
         // Draw
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        g_quad.draw(depthTex, g_homography);
+        //glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+        g_quad.draw(depthTex, depthTexBG, g_homography);
         
         // Swap buffers
         glfwSwapBuffers(window);
         glfwPollEvents();
         
         glDeleteTextures(1, &depthTex);
+        glDeleteTextures(1, &depthTexBG);
      
     
     // Check if the ESC key was pressed or the window was closed
     } while (glfwGetKey(window, GLFW_KEY_ESCAPE) != GLFW_PRESS &&
           glfwWindowShouldClose(window) == 0 && sensor.isValid());
     
+    // Save homography
+    saveHomography(HOMOGRAPHY_FNAME);
+    
     // Debug write to file
     cv::Mat depthMatScaled(cv::Size(512, 424), CV_16U); // CV_8UC1
-    depthMat.convertTo(depthMatScaled, CV_16U, 0.1, 0.0);
+    g_depthMat.convertTo(depthMatScaled, CV_16U, 0.1, 0.0);
     cv::imwrite("debug.jpg", depthMatScaled);
     
     g_quad.freeGL();
@@ -281,4 +326,3 @@ int main(void)
     
     return 0;
 }
-

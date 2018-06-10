@@ -27,7 +27,9 @@ void Quad::initGL() {
     // Create and compile our GLSL program from the shaders
     m_programID = LoadShaders("Quad.vertexshader", "Quad.fragmentshader");
     m_mvpUniform = glGetUniformLocation(m_programID, "MVP");
-    m_textureSamplerUniform = glGetUniformLocation(m_programID, "depthTextureSampler");
+    m_textureSamplerUniform1 = glGetUniformLocation(m_programID, "depthTextureSampler");
+    m_textureSamplerUniform2 = glGetUniformLocation(m_programID, "depthBGTextureSampler");
+    //m_paintColorUniform = glGetUniformLocation(m_programID, "paintColor");
     
     updateVB();
     
@@ -144,7 +146,7 @@ bool Quad::getCornerMode() {
     return m_customCorners;
 }
 
-void Quad::draw(const GLuint depthTex, const glm::mat4 mvp) {
+void Quad::draw(const GLuint depthTex, const GLuint depthTexBG, const glm::mat4 mvp) {
     
     // Use our shader
     glUseProgram(m_programID);
@@ -154,7 +156,16 @@ void Quad::draw(const GLuint depthTex, const glm::mat4 mvp) {
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, depthTex);
     // Set our "depthTextureSampler" sampler to use Texture Unit 0
-    glUniform1i(m_textureSamplerUniform, 0);
+    glUniform1i(m_textureSamplerUniform1, 0);
+    
+    // Bind our depth texture in Texture Unit 1
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, depthTexBG);
+    // Set our "depthBGTextureSampler" sampler to use Texture Unit 1
+    glUniform1i(m_textureSamplerUniform2, 1);
+    
+    //
+    //glUniform3fv(m_paintColorUniform, 4, reinterpret_cast<GLfloat *>(vec.data()));
     
     // 1rst attribute buffer : vertices
     glEnableVertexAttribArray(0);

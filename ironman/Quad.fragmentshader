@@ -4,10 +4,12 @@
 in vec2 UV;
 
 // Ouput data
-out vec3 color;
+out vec4 color;
 
 // Values that stay constant for the whole mesh.
 uniform sampler2D depthTextureSampler;
+uniform sampler2D depthBGTextureSampler;
+//uniform vec4 paintColor;
 
 float colormap_red(float x) {
     if (x < 0.5) {
@@ -33,15 +35,27 @@ float colormap_blue(float x) {
     }
 }
 
-vec3 colormap(float x) {
+vec4 colormap(float x) {
     float r = clamp(colormap_red(x), 0.0, 1.0);
     float g = clamp(colormap_green(x), 0.0, 1.0);
     float b = clamp(colormap_blue(x), 0.0, 1.0);
-    return vec3(r, g, b);
+    return vec4(r, g, b, 1.0f);
 }
+
 
 void main()
 {
-    float scalar = texture(depthTextureSampler, UV).r;
-    color = scalar < 0.01f ? vec3(0.0f, 0.0f, 0.0f) : colormap(fract(scalar * 100.0f));
+    float depth = texture(depthTextureSampler, UV).r;
+    float depthBG = texture(depthBGTextureSampler, UV).r;
+    float scalar = depthBG - depth;
+    
+    float maxColor = 0.007;
+    if (scalar < 0.0005f) {
+        color = vec4(0.0f, 0.0f, 0.0f, 0.0f);
+    } else if (scalar > maxColor) {
+        color = vec4(1.0f, 1.0f, 1.0f, 0.0f);
+    } else {
+        vec4 map = colormap(scalar / maxColor);
+        color = vec4(map.r, map.g, map.b, scalar / 0.007);
+    }
 }

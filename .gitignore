@@ -5,6 +5,7 @@ DerivedData
 ironman/ironman
 build/external/Ironman.build/
 build/Ironman.build/
+build/Ironman.build
 distrib/build_*/*
 **.bak
 **.orig
@@ -14,3 +15,4 @@ debug.jpg
 Thumbs.db
 **.mtl
 .DS_Store
+notes/

@@ -21,7 +21,7 @@ void Sensor::initialize() {
     // Open and configure m_device
     if (m_device.open(openni::ANY_DEVICE) != STATUS_OK) {
         fprintf(stderr, "Open m_device failed:\n%s\n", OpenNI::getExtendedError());
-        throw std::runtime_error("Sensor Error");
+        throw std::runtime_error("Sensor Error: No sensor found.");
     }
     printf("Kinect opened\n");
     m_device.setImageRegistrationMode(openni::IMAGE_REGISTRATION_OFF);

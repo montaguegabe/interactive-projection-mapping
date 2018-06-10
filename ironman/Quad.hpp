@@ -31,7 +31,7 @@ public:
     // Cleanup OpenGL objects
     void freeGL();
     
-    void draw(const GLuint depthTex, const glm::mat4 mvp);
+    void draw(const GLuint depthTex, const GLuint depthTexBG, const glm::mat4 mvp);
 
     void moveTopLeft(cv::Point2f tl) {
         m_topLeft += tl;
@@ -85,7 +85,8 @@ private:
     
     GLuint m_programID;
     GLuint m_mvpUniform;
-    GLuint m_textureSamplerUniform;
+    GLuint m_textureSamplerUniform1;
+    GLuint m_textureSamplerUniform2;
     
     GLfloat m_quadVBDataPos[18] = {
         -1.0f, 1.0f, m_zCoord,

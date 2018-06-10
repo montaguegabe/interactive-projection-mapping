@@ -1,0 +1,50 @@
+#version 330 core
+
+// Interpolated values from the vertex shaders
+in vec2 UV;
+
+// Ouput data
+out vec4 color;
+
+// Values that stay constant for the whole mesh.
+uniform sampler2D depthTextureSampler;
+uniform sampler2D depthBGTextureSampler;
+
+float colormap_red(float x) {
+    if (x < 0.5) {
+        return -6.0 * x + 67.0 / 32.0;
+    } else {
+        return 6.0 * x - 79.0 / 16.0;
+    }
+}
+
+float colormap_green(float x) {
+    if (x < 0.4) {
+        return 6.0 * x - 3.0 / 32.0;
+    } else {
+        return -6.0 * x + 79.0 / 16.0;
+    }
+}
+
+float colormap_blue(float x) {
+    if (x < 0.7) {
+        return 6.0 * x - 67.0 / 32.0;
+    } else {
+        return -6.0 * x + 195.0 / 32.0;
+    }
+}
+
+vec4 colormap(float x) {
+    float r = clamp(colormap_red(x), 0.0, 1.0);
+    float g = clamp(colormap_green(x), 0.0, 1.0);
+    float b = clamp(colormap_blue(x), 0.0, 1.0);
+    return vec4(r, g, b, 1.0f);
+}
+
+void main()
+{
+    float depth = texture(depthTextureSampler, UV).r;
+    float depthBG = texture(depthBGTextureSampler, UV).r;
+    float scalar = depthBG - depth;
+    color = scalar < 0.001f ? vec4(0.0f, 0.0f, 0.0f, 0.01f) : colormap(fract(scalar * 500.0f));
+}
