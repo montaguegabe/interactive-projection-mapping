@@ -62,7 +62,7 @@ add_definitions(
 )
 
 # Main target add_executable
-include(${CMAKE_CURRENT_SOURCE_DIR}/ironman/sources.cmake )
+include(${CMAKE_CURRENT_SOURCE_DIR}/ironman/SOURCES.cmake )
 
 target_link_libraries(ironman
 	${ALL_LIBS}

@@ -16,3 +16,6 @@ Thumbs.db
 **.mtl
 .DS_Store
 notes/
+build/
+xcuserdata/
+*.xcuserstate
