@@ -2,7 +2,7 @@
 
 An interactive projection mapping experiment: a depth sensor watches a wall, a projector lights it, and whatever your hand passes over gets painted. Built with OpenNI2, OpenCV and OpenGL in June 2018 under the working name "Ironman", which is why the code and the Xcode scheme still use that name.
 
-The write-up is at [Homemade Interactive Projection Mapping with Kinect + OpenGL](https://projections.gabemontague.com/jekyll/update/2018/06/09/diy-projection-mapping.html).
+The write-up is at [Homemade Interactive Projection Mapping with Kinect + OpenGL](https://dispatches.gabemontague.com/jekyll/update/2018/06/09/diy-projection-mapping.html).
 
 ### Prerequisites
 1. **Depth sensor** connectable to your computer. I use the Kinect v2.
